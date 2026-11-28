@@ -20,7 +20,7 @@ func TestLoadState(t *testing.T) {
 		if err != nil {
 			t.Fatalf("LoadState() error = %v", err)
 		}
-		if st.Schedules == nil || len(st.Schedules) != 0 || st.FormatError {
+		if st.Groups == nil || len(st.Groups) != 0 || st.FormatError {
 			t.Errorf("LoadState() = %+v, want empty state", st)
 		}
 	})
@@ -40,7 +40,10 @@ func TestLoadState(t *testing.T) {
 func TestState_Save(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "state.json")
-	want := &State{Schedules: map[string]string{"2026-11-29": "18:00-21:00"}, FormatError: true}
+	want := &State{
+		Groups:      map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}},
+		FormatError: true,
+	}
 
 	if err := want.Save(path); err != nil {
 		t.Fatalf("Save() error = %v", err)
@@ -59,50 +62,58 @@ func TestState_Save(t *testing.T) {
 
 func TestState_Changed(t *testing.T) {
 	t.Parallel()
-	evening := Schedule{Date: day(29), Outages: []Outage{{"18:00", "21:00"}}}
-	morning := Schedule{Date: day(29), Outages: []Outage{{"08:00", "11:30"}}}
-	tomorrow := Schedule{Date: day(30)}
-	yesterday := Schedule{Date: day(28), Outages: []Outage{{"10:00", "12:00"}}}
+	evening := Schedule{Group: "1.1", Date: day(29), Outages: []Outage{{"18:00", "21:00"}}}
+	morning := Schedule{Group: "1.1", Date: day(29), Outages: []Outage{{"08:00", "11:30"}}}
+	otherGroup := Schedule{Group: "2.1", Date: day(29), Outages: []Outage{{"18:00", "21:00"}}}
+	tomorrow := Schedule{Group: "1.1", Date: day(30)}
+	yesterday := Schedule{Group: "1.1", Date: day(28), Outages: []Outage{{"10:00", "12:00"}}}
+	announced := map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}}
 
 	tests := []struct {
 		name      string
-		announced map[string]string
+		announced map[string]map[string]string
 		schedules []Schedule
 		want      []Change
 	}{
 		{
 			name:      "new date",
-			announced: map[string]string{},
+			announced: map[string]map[string]string{},
 			schedules: []Schedule{evening},
 			want:      []Change{{Schedule: evening}},
 		},
 		{
 			name:      "already announced",
-			announced: map[string]string{"2026-11-29": "18:00-21:00"},
+			announced: announced,
 			schedules: []Schedule{evening},
 			want:      nil,
 		},
 		{
 			name:      "schedule changed",
-			announced: map[string]string{"2026-11-29": "18:00-21:00"},
+			announced: announced,
 			schedules: []Schedule{morning},
 			want:      []Change{{Schedule: morning, Updated: true}},
 		},
 		{
+			name:      "same schedule in another group is new",
+			announced: announced,
+			schedules: []Schedule{evening, otherGroup},
+			want:      []Change{{Schedule: otherGroup}},
+		},
+		{
 			name:      "tomorrow published",
-			announced: map[string]string{"2026-11-29": "18:00-21:00"},
+			announced: announced,
 			schedules: []Schedule{evening, tomorrow},
 			want:      []Change{{Schedule: tomorrow}},
 		},
 		{
 			name:      "past dates ignored",
-			announced: map[string]string{},
+			announced: map[string]map[string]string{},
 			schedules: []Schedule{yesterday},
 			want:      nil,
 		},
 		{
-			name:      "duplicate date reported once",
-			announced: map[string]string{},
+			name:      "duplicate group and date reported once",
+			announced: map[string]map[string]string{},
 			schedules: []Schedule{evening, evening},
 			want:      []Change{{Schedule: evening}},
 		},
@@ -110,7 +121,7 @@ func TestState_Changed(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			st := &State{Schedules: tt.announced}
+			st := &State{Groups: tt.announced}
 			if got := st.Changed(tt.schedules, day(29)); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Changed() = %+v, want %+v", got, tt.want)
 			}
@@ -120,23 +131,22 @@ func TestState_Changed(t *testing.T) {
 
 func TestState_Record(t *testing.T) {
 	t.Parallel()
-	st := &State{Schedules: map[string]string{}}
-	st.Record(Schedule{Date: day(30), Outages: []Outage{{"08:00", "10:00"}}})
-	if got := st.Schedules["2026-11-30"]; got != "08:00-10:00" {
-		t.Errorf("Schedules[2026-11-30] = %q, want %q", got, "08:00-10:00")
+	st := &State{Groups: map[string]map[string]string{}}
+	st.Record(Schedule{Group: "2.1", Date: day(30), Outages: []Outage{{"08:00", "10:00"}}})
+	if got := st.Groups["2.1"]["2026-11-30"]; got != "08:00-10:00" {
+		t.Errorf("Groups[2.1][2026-11-30] = %q, want %q", got, "08:00-10:00")
 	}
 }
 
 func TestState_Prune(t *testing.T) {
 	t.Parallel()
-	st := &State{Schedules: map[string]string{
-		"2026-11-28": "power",
-		"2026-11-29": "18:00-21:00",
-		"2026-11-30": "power",
+	st := &State{Groups: map[string]map[string]string{
+		"1.1": {"2026-11-28": "power", "2026-11-29": "18:00-21:00"},
+		"2.1": {"2026-11-28": "power"},
 	}}
 	st.Prune(day(29))
-	want := map[string]string{"2026-11-29": "18:00-21:00", "2026-11-30": "power"}
-	if !reflect.DeepEqual(st.Schedules, want) {
-		t.Errorf("after Prune = %v, want %v", st.Schedules, want)
+	want := map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}}
+	if !reflect.DeepEqual(st.Groups, want) {
+		t.Errorf("after Prune = %v, want %v", st.Groups, want)
 	}
 }

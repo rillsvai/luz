@@ -52,6 +52,7 @@ type Outage struct {
 // Schedule is one day's outage plan for a single group.
 // An empty Outages slice means power all day.
 type Schedule struct {
+	Group   string    // e.g. "1.1"
 	Date    time.Time // midnight, Europe/Kyiv
 	Outages []Outage
 }
@@ -116,19 +117,22 @@ func FetchSchedules(ctx context.Context, client *http.Client, url string) ([]str
 	return pages, nil
 }
 
-// FetchGroupSchedules fetches all published schedules and parses them for group.
-func FetchGroupSchedules(ctx context.Context, client *http.Client, url, group string) ([]Schedule, error) {
+// FetchGroupSchedules fetches all published schedules and parses them for
+// each group, ordered by page, then by the order of groups.
+func FetchGroupSchedules(ctx context.Context, client *http.Client, url string, groups ...string) ([]Schedule, error) {
 	pages, err := FetchSchedules(ctx, client, url)
 	if err != nil {
 		return nil, err
 	}
-	schedules := make([]Schedule, 0, len(pages))
+	schedules := make([]Schedule, 0, len(pages)*len(groups))
 	for _, page := range pages {
-		s, err := ParseSchedule(page, group)
-		if err != nil {
-			return nil, err
+		for _, group := range groups {
+			s, err := ParseSchedule(page, group)
+			if err != nil {
+				return nil, err
+			}
+			schedules = append(schedules, s)
 		}
-		schedules = append(schedules, s)
 	}
 	return schedules, nil
 }
@@ -170,7 +174,7 @@ func ParseSchedule(rawHTML, group string) (Schedule, error) {
 			continue
 		}
 
-		s := Schedule{Date: date}
+		s := Schedule{Group: group, Date: date}
 		if strings.Contains(rest, "Електроенергія є") {
 			return s, nil
 		}

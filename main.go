@@ -1,5 +1,5 @@
-// Command luz notifies a Telegram group when Lvivoblenergo publishes or
-// changes the power outage schedule for one group.
+// Command luz notifies a Telegram chat when Lvivoblenergo publishes or
+// changes the power outage schedule for the configured groups.
 //
 // Each run fetches the schedule once, announces what changed since the last
 // run and exits; schedule it with cron or GitHub Actions.
@@ -25,10 +25,21 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
-const group = "1.1"
+// Group is a Lvivoblenergo outage group and the name shown in messages.
+type Group struct {
+	ID   string // as in the schedule, e.g. "1.1"
+	Name string
+}
+
+// groups to watch; messages list them in this order.
+var groups = []Group{
+	{ID: "1.1", Name: "Малиняки"},
+	{ID: "2.1", Name: "Муроване"},
+}
 
 // sender delivers a message to the group.
 type sender interface {
@@ -69,7 +80,11 @@ func mainErr(ctx context.Context, dryRun, hello bool) error {
 	}
 	tg := NewTelegram(http.DefaultClient, token, chatID)
 	if hello {
-		return tg.Send(ctx, "Привіт! Я бот «Світло Малиняки» 💡\nПовідомлятиму про графік відключень для групи "+group+".")
+		names := make([]string, len(groups))
+		for i, g := range groups {
+			names[i] = g.Name
+		}
+		return tg.Send(ctx, "Привіт! Я бот «Світло Малиняки» 💡\nПовідомлятиму про графік відключень: "+strings.Join(names, ", ")+".")
 	}
 	return run(ctx, http.DefaultClient, scheduleURL, tg, statePath, time.Now(), true)
 }
@@ -86,7 +101,14 @@ func run(ctx context.Context, client *http.Client, apiURL string, out sender, st
 	}
 	today := startOfDay(now)
 
-	schedules, err := FetchGroupSchedules(ctx, client, apiURL, group)
+	ids := make([]string, len(groups))
+	names := make(map[string]string, len(groups))
+	for i, g := range groups {
+		ids[i] = g.ID
+		names[g.ID] = g.Name
+	}
+
+	schedules, err := FetchGroupSchedules(ctx, client, apiURL, ids...)
 	if err != nil {
 		// Transient failures (network, 5xx) are retried silently next run.
 		// A format change is announced once, then only logged.
@@ -106,11 +128,13 @@ func run(ctx context.Context, client *http.Client, apiURL string, out sender, st
 		st.FormatError = false
 	}
 
-	for _, c := range st.Changed(schedules, today) {
-		if err := out.Send(ctx, FormatChange(c, group, today)); err != nil {
+	for _, day := range GroupByDate(st.Changed(schedules, today)) {
+		if err := out.Send(ctx, FormatChanges(day, names, today)); err != nil {
 			return err // not recorded, so it is retried next run
 		}
-		st.Record(c.Schedule)
+		for _, c := range day {
+			st.Record(c.Schedule)
+		}
 	}
 	st.Prune(today)
 	return nil

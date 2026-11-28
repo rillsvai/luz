@@ -27,9 +27,17 @@ func (f *fakeSender) Send(_ context.Context, text string) error {
 	return nil
 }
 
-func page(date, line string) string {
-	return "<p>Графік погодинних відключень на " + date + "</p><p>" + line + "</p>"
+// page builds a schedule page for date with lines for groups 1.1 and 2.1.
+func page(date, line11, line21 string) string {
+	return "<p>Графік погодинних відключень на " + date + "</p>" +
+		"<p>Група 1.1. " + line11 + "</p><p>Група 2.1. " + line21 + "</p>"
 }
+
+const (
+	power   = "Електроенергія є."
+	evening = "Електроенергії немає з 18:00 до 21:00."
+	midday  = "Електроенергії немає з 11:30 до 15:00."
+)
 
 // fakeAPI serves whatever body is currently stored in it.
 func fakeAPI(t *testing.T) (*httptest.Server, func(pages ...string)) {
@@ -74,34 +82,38 @@ func TestRun(t *testing.T) {
 		}
 	}
 
-	today := page("29.11.2026", "Група 1.1. Електроенергії немає з 18:00 до 21:00.")
+	today := page("29.11.2026", evening, midday)
 	setPages(today)
-	step("first run announces today", false,
-		"📅 Графік на сьогодні, 29.11 — група 1.1\n🔴 Без світла:\n• 18:00–21:00")
+	step("first run announces both groups in one message", false,
+		"📅 Графік на сьогодні, 29.11\n\n"+
+			"🏠 Малиняки\n🔴 Без світла:\n• 18:00–21:00\n\n"+
+			"🏠 Муроване\n🔴 Без світла:\n• 11:30–15:00")
 	step("nothing changed", false)
 
-	setPages(today, page("30.11.2026", "Група 1.1. Електроенергія є."))
+	setPages(today, page("30.11.2026", power, evening))
 	step("tomorrow published", false,
-		"📅 Графік на завтра, 30.11 — група 1.1\n🟢 Світло буде весь день")
+		"📅 Графік на завтра, 30.11\n\n"+
+			"🏠 Малиняки\n🟢 Світло буде весь день\n\n"+
+			"🏠 Муроване\n🔴 Без світла:\n• 18:00–21:00")
 
-	changed := page("29.11.2026", "Група 1.1. Електроенергії немає з 19:00 до 22:00.")
+	changed := page("29.11.2026", evening, "Електроенергії немає з 12:00 до 16:00.")
 	setPages(changed)
-	step("today changed", false,
-		"🔄 Оновлений графік на сьогодні, 29.11 — група 1.1\n🔴 Без світла:\n• 19:00–22:00")
+	step("only the changed group is announced", false,
+		"🔄 Оновлений графік на сьогодні, 29.11\n\n🏠 Муроване\n🔴 Без світла:\n• 12:00–16:00")
 
-	setPages(page("29.11.2026", "Група 1.1. Щось нове."))
+	setPages(page("29.11.2026", evening, "Щось нове."))
 	step("format change alerts once", true, msgFormatError)
 	step("format change stays quiet", true)
 
 	setPages(changed)
 	step("recovery is announced", false, msgFormatFixed)
 
-	setPages(page("29.11.2026", "Група 1.1. Електроенергії немає з 08:00 до 10:00."))
+	setPages(page("29.11.2026", "Електроенергії немає з 08:00 до 10:00.", "Електроенергії немає з 12:00 до 16:00."))
 	out.fail = true
 	step("send failure", true)
 	out.fail = false
 	step("failed message is retried", false,
-		"🔄 Оновлений графік на сьогодні, 29.11 — група 1.1\n🔴 Без світла:\n• 08:00–10:00")
+		"🔄 Оновлений графік на сьогодні, 29.11\n\n🏠 Малиняки\n🔴 Без світла:\n• 08:00–10:00")
 }
 
 func TestRun_transientErrorIsSilent(t *testing.T) {
@@ -124,13 +136,13 @@ func TestRun_transientErrorIsSilent(t *testing.T) {
 func TestRun_dryRunDoesNotSave(t *testing.T) {
 	t.Parallel()
 	srv, setPages := fakeAPI(t)
-	setPages(page("29.11.2026", "Група 1.1. Електроенергія є."))
+	setPages(page("29.11.2026", power, power))
 	statePath := filepath.Join(t.TempDir(), "state.json")
 
 	if err := run(t.Context(), srv.Client(), srv.URL, &fakeSender{}, statePath, time.Now(), false); err != nil {
 		t.Fatalf("run() error = %v", err)
 	}
-	if st, err := LoadState(statePath); err != nil || len(st.Schedules) != 0 {
+	if st, err := LoadState(statePath); err != nil || len(st.Groups) != 0 {
 		t.Errorf("state = %+v, %v; want nothing saved", st, err)
 	}
 }

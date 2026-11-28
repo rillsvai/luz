@@ -114,20 +114,20 @@ func TestParseSchedule(t *testing.T) {
 			name:  "real page, one outage",
 			page:  realPage,
 			group: "1.1",
-			want:  Schedule{Date: nov29, Outages: []Outage{{"18:00", "21:00"}}},
+			want:  Schedule{Group: "1.1", Date: nov29, Outages: []Outage{{"18:00", "21:00"}}},
 		},
 		{
 			name:  "real page, power all day",
 			page:  realPage,
 			group: "3.1",
-			want:  Schedule{Date: nov29},
+			want:  Schedule{Group: "3.1", Date: nov29},
 		},
 		{
 			name: "several outages in one line",
 			page: `<p>Графік погодинних відключень на 29.11.2026</p>
 <p>Група 1.1. Електроенергії немає з 00:00 до 02:00, з 08:00 до 11:30, з 22:00 до 24:00.</p>`,
 			group: "1.1",
-			want: Schedule{Date: nov29, Outages: []Outage{
+			want: Schedule{Group: "1.1", Date: nov29, Outages: []Outage{
 				{"00:00", "02:00"}, {"08:00", "11:30"}, {"22:00", "24:00"},
 			}},
 		},
@@ -136,7 +136,7 @@ func TestParseSchedule(t *testing.T) {
 			page: `<p>Графік погодинних відключень на 29.11.2026</p>
 <p>  Група 1.1. Електроенергії&nbsp;немає з 18:00 до 21:00.  </p>`,
 			group: "1.1",
-			want:  Schedule{Date: nov29, Outages: []Outage{{"18:00", "21:00"}}},
+			want:  Schedule{Group: "1.1", Date: nov29, Outages: []Outage{{"18:00", "21:00"}}},
 		},
 		{
 			name:    "group 1.1 does not match 1.10",
@@ -172,6 +172,9 @@ func TestParseSchedule(t *testing.T) {
 			}
 			if tt.wantErr != nil {
 				return
+			}
+			if got.Group != tt.want.Group {
+				t.Errorf("Group = %q, want %q", got.Group, tt.want.Group)
 			}
 			if !got.Date.Equal(tt.want.Date) {
 				t.Errorf("Date = %v, want %v", got.Date, tt.want.Date)

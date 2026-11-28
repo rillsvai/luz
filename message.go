@@ -12,28 +12,65 @@ const (
 	msgFormatFixed = "✅ Бот знову читає графік Львівобленерго."
 )
 
-// FormatChange renders the Telegram message for a new or updated schedule, e.g.
+// FormatChanges renders one Telegram message for changes that share a date, e.g.
 //
-//	📅 Графік на завтра, 30.11 — група 1.1
+//	📅 Графік на завтра, 30.11
+//
+//	🏠 Малиняки
 //	🔴 Без світла:
 //	• 18:00–21:00
-func FormatChange(c Change, group string, today time.Time) string {
-	var b strings.Builder
-	icon, title := "📅", "Графік"
-	if c.Updated {
-		icon, title = "🔄", "Оновлений графік"
+//
+//	🏠 Муроване
+//	🟢 Світло буде весь день
+//
+// names maps a group id to its display name.
+func FormatChanges(changes []Change, names map[string]string, today time.Time) string {
+	if len(changes) == 0 {
+		return ""
 	}
-	fmt.Fprintf(&b, "%s %s на %s — група %s\n", icon, title, dayLabel(c.Schedule.Date, today), group)
+	icon, title := "🔄", "Оновлений графік"
+	for _, c := range changes {
+		if !c.Updated {
+			icon, title = "📅", "Графік"
+			break
+		}
+	}
 
-	if len(c.Schedule.Outages) == 0 {
-		b.WriteString("🟢 Світло буде весь день")
-		return b.String()
-	}
-	b.WriteString("🔴 Без світла:")
-	for _, o := range c.Schedule.Outages {
-		fmt.Fprintf(&b, "\n• %s–%s", o.From, o.To)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s на %s", icon, title, dayLabel(changes[0].Schedule.Date, today))
+	for _, c := range changes {
+		name := names[c.Schedule.Group]
+		if name == "" {
+			name = "група " + c.Schedule.Group
+		}
+		fmt.Fprintf(&b, "\n\n🏠 %s\n", name)
+
+		if len(c.Schedule.Outages) == 0 {
+			b.WriteString("🟢 Світло буде весь день")
+			continue
+		}
+		b.WriteString("🔴 Без світла:")
+		for _, o := range c.Schedule.Outages {
+			fmt.Fprintf(&b, "\n• %s–%s", o.From, o.To)
+		}
 	}
 	return b.String()
+}
+
+// GroupByDate splits changes into runs sharing a date, keeping first-seen order.
+func GroupByDate(changes []Change) [][]Change {
+	var groups [][]Change
+	index := map[time.Time]int{}
+	for _, c := range changes {
+		i, ok := index[c.Schedule.Date]
+		if !ok {
+			i = len(groups)
+			index[c.Schedule.Date] = i
+			groups = append(groups, nil)
+		}
+		groups[i] = append(groups[i], c)
+	}
+	return groups
 }
 
 func dayLabel(date, today time.Time) string {

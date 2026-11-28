@@ -10,22 +10,22 @@ import (
 	"time"
 )
 
-// dateKey is the State.Schedules key layout; ISO dates sort as strings.
+// dateKey is the date key layout in State.Groups; ISO dates sort as strings.
 const dateKey = "2006-01-02"
 
 // State is what the bot remembers between runs (stored in state.json).
 type State struct {
-	// Schedules maps a date to the last announced Schedule.Summary.
-	Schedules map[string]string `json:"schedules"`
-	// FormatError is set while the API cannot be parsed, so the group is
-	// alerted only once.
+	// Groups maps group → date → last announced Schedule.Summary.
+	Groups map[string]map[string]string `json:"groups"`
+	// FormatError is set while the API cannot be parsed, so the group chat
+	// is alerted only once.
 	FormatError bool `json:"format_error,omitzero"`
 }
 
 // Change is a schedule that must be announced.
 type Change struct {
 	Schedule Schedule
-	Updated  bool // a different schedule for this date was announced before
+	Updated  bool // a different schedule for this group and date was announced before
 }
 
 // LoadState reads the state file. A missing file yields an empty state.
@@ -41,8 +41,8 @@ func LoadState(path string) (*State, error) {
 			return nil, fmt.Errorf("parse state %s: %w", path, err)
 		}
 	}
-	if st.Schedules == nil {
-		st.Schedules = map[string]string{}
+	if st.Groups == nil {
+		st.Groups = map[string]map[string]string{}
 	}
 	return st, nil
 }
@@ -64,17 +64,17 @@ func (st *State) Save(path string) error {
 }
 
 // Changed returns the schedules for today or later that differ from what was
-// last announced. Duplicate dates are reported once.
+// last announced, in input order. Duplicate group+date pairs are reported once.
 func (st *State) Changed(schedules []Schedule, today time.Time) []Change {
 	var changes []Change
 	seen := map[string]bool{}
 	for _, s := range schedules {
-		key := s.Date.Format(dateKey)
-		if s.Date.Before(today) || seen[key] {
+		date := s.Date.Format(dateKey)
+		if s.Date.Before(today) || seen[s.Group+"/"+date] {
 			continue
 		}
-		seen[key] = true
-		if prev, ok := st.Schedules[key]; !ok || prev != s.Summary() {
+		seen[s.Group+"/"+date] = true
+		if prev, ok := st.Groups[s.Group][date]; !ok || prev != s.Summary() {
 			changes = append(changes, Change{Schedule: s, Updated: ok})
 		}
 	}
@@ -83,11 +83,17 @@ func (st *State) Changed(schedules []Schedule, today time.Time) []Change {
 
 // Record marks s as announced.
 func (st *State) Record(s Schedule) {
-	st.Schedules[s.Date.Format(dateKey)] = s.Summary()
+	if st.Groups[s.Group] == nil {
+		st.Groups[s.Group] = map[string]string{}
+	}
+	st.Groups[s.Group][s.Date.Format(dateKey)] = s.Summary()
 }
 
-// Prune forgets dates before today.
+// Prune forgets dates before today and groups left without dates.
 func (st *State) Prune(today time.Time) {
 	cutoff := today.Format(dateKey)
-	maps.DeleteFunc(st.Schedules, func(date, _ string) bool { return date < cutoff })
+	for _, dates := range st.Groups {
+		maps.DeleteFunc(dates, func(date, _ string) bool { return date < cutoff })
+	}
+	maps.DeleteFunc(st.Groups, func(_ string, dates map[string]string) bool { return len(dates) == 0 })
 }
