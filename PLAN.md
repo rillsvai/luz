@@ -94,8 +94,11 @@ Ejemplo de `state.json`:
 
 ```json
 {
-  "29.11.2026": "18:00-21:00",
-  "30.11.2026": "power"
+  "schedules": {
+    "2026-11-29": "18:00-21:00",
+    "2026-11-30": "power"
+  },
+  "format_error": false
 }
 ```
 
@@ -117,9 +120,9 @@ luz/
 ## Pasos
 
 - [x] **1. Parseo** — `loe.go` + `loe_test.go`: JSON → `Schedule`. Se prueba con `go test`.
-- [ ] **2. Telegram** — crear el bot con @BotFather, añadirlo al grupo, obtener
+- [x] **2. Telegram** — crear el bot con @BotFather, añadirlo al grupo, obtener
       `chat_id` (`/getUpdates`), enviar un «hola» desde Go.
-- [ ] **3. Estado y comparación** — `state.go`: detectar horario nuevo/cambiado. Tests.
+- [x] **3. Estado y comparación** — `state.go`: detectar horario nuevo/cambiado. Tests.
 - [ ] **4. Prueba local** — `TELEGRAM_TOKEN=... TELEGRAM_CHAT_ID=... go run .`
 - [ ] **5. GitHub Actions** — repo público, secrets, workflow con cron `*/10 * * * *`
       que ejecuta el bot y hace commit de `state.json`.

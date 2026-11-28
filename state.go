@@ -1,0 +1,93 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"time"
+)
+
+// dateKey is the State.Schedules key layout; ISO dates sort as strings.
+const dateKey = "2006-01-02"
+
+// State is what the bot remembers between runs (stored in state.json).
+type State struct {
+	// Schedules maps a date to the last announced Schedule.Summary.
+	Schedules map[string]string `json:"schedules"`
+	// FormatError is set while the API cannot be parsed, so the group is
+	// alerted only once.
+	FormatError bool `json:"format_error,omitzero"`
+}
+
+// Change is a schedule that must be announced.
+type Change struct {
+	Schedule Schedule
+	Updated  bool // a different schedule for this date was announced before
+}
+
+// LoadState reads the state file. A missing file yields an empty state.
+func LoadState(path string) (*State, error) {
+	st := &State{}
+	data, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, fmt.Errorf("read state: %w", err)
+	default:
+		if err := json.Unmarshal(data, st); err != nil {
+			return nil, fmt.Errorf("parse state %s: %w", path, err)
+		}
+	}
+	if st.Schedules == nil {
+		st.Schedules = map[string]string{}
+	}
+	return st, nil
+}
+
+// Save writes the state atomically, so a crash never leaves a broken file.
+func (st *State) Save(path string) error {
+	data, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode state: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
+		return fmt.Errorf("write state: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("write state: %w", err)
+	}
+	return nil
+}
+
+// Changed returns the schedules for today or later that differ from what was
+// last announced. Duplicate dates are reported once.
+func (st *State) Changed(schedules []Schedule, today time.Time) []Change {
+	var changes []Change
+	seen := map[string]bool{}
+	for _, s := range schedules {
+		key := s.Date.Format(dateKey)
+		if s.Date.Before(today) || seen[key] {
+			continue
+		}
+		seen[key] = true
+		if prev, ok := st.Schedules[key]; !ok || prev != s.Summary() {
+			changes = append(changes, Change{Schedule: s, Updated: ok})
+		}
+	}
+	return changes
+}
+
+// Record marks s as announced.
+func (st *State) Record(s Schedule) {
+	st.Schedules[s.Date.Format(dateKey)] = s.Summary()
+}
+
+// Prune forgets dates before today.
+func (st *State) Prune(today time.Time) {
+	cutoff := today.Format(dateKey)
+	maps.DeleteFunc(st.Schedules, func(date, _ string) bool { return date < cutoff })
+}

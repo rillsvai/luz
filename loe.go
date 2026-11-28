@@ -26,12 +26,23 @@ var (
 	intervalRe = regexp.MustCompile(`з (\d{2}:\d{2}) до (\d{2}:\d{2})`)
 )
 
-// Parse errors. Any of them usually means the API format has changed.
+// Format errors: the API answered, but not in a shape we understand.
+// They usually mean the API changed and the parser needs updating.
 var (
-	ErrDateNotFound     = errors.New("schedule date not found")
-	ErrGroupNotFound    = errors.New("group not found in schedule")
-	ErrUnrecognizedLine = errors.New("unrecognized group line")
+	ErrUnexpectedResponse = errors.New("unexpected API response")
+	ErrDateNotFound       = errors.New("schedule date not found")
+	ErrGroupNotFound      = errors.New("group not found in schedule")
+	ErrUnrecognizedLine   = errors.New("unrecognized group line")
 )
+
+// IsFormatError reports whether err means the API format changed, as opposed
+// to a transient network or server failure.
+func IsFormatError(err error) bool {
+	return errors.Is(err, ErrUnexpectedResponse) ||
+		errors.Is(err, ErrDateNotFound) ||
+		errors.Is(err, ErrGroupNotFound) ||
+		errors.Is(err, ErrUnrecognizedLine)
+}
 
 // Outage is a period without power, as "HH:MM" Kyiv local time.
 type Outage struct {
@@ -91,7 +102,7 @@ func FetchSchedules(ctx context.Context, client *http.Client, url string) ([]str
 	}
 	menus, err := decodeMenus(body)
 	if err != nil {
-		return nil, fmt.Errorf("decode schedules: %w", err)
+		return nil, fmt.Errorf("decode schedules: %w: %w", ErrUnexpectedResponse, err)
 	}
 
 	var pages []string
@@ -103,6 +114,23 @@ func FetchSchedules(ctx context.Context, client *http.Client, url string) ([]str
 		}
 	}
 	return pages, nil
+}
+
+// FetchGroupSchedules fetches all published schedules and parses them for group.
+func FetchGroupSchedules(ctx context.Context, client *http.Client, url, group string) ([]Schedule, error) {
+	pages, err := FetchSchedules(ctx, client, url)
+	if err != nil {
+		return nil, err
+	}
+	schedules := make([]Schedule, 0, len(pages))
+	for _, page := range pages {
+		s, err := ParseSchedule(page, group)
+		if err != nil {
+			return nil, err
+		}
+		schedules = append(schedules, s)
+	}
+	return schedules, nil
 }
 
 // decodeMenus accepts both shapes the API serves: a plain JSON array of menus,
