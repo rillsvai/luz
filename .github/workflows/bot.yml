@@ -2,9 +2,8 @@ name: luz
 
 on:
   # Triggered every 10 min by cron-job.org through the GitHub API
-  # (POST .../actions/workflows/bot.yml/dispatches). GitHub's own `schedule`
-  # was too unreliable: most runs were delayed or dropped.
-  # Also the "Run workflow" button for manual runs.
+  # (POST .../actions/workflows/bot.yml/dispatches), and by the
+  # "Run workflow" button for manual runs.
   workflow_dispatch:
   push:
     branches: [master]
