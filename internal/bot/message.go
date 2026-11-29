@@ -6,16 +6,12 @@ import (
 	"time"
 
 	"github.com/rillsvai/luz/internal/loe"
-	"github.com/rillsvai/luz/internal/state"
 )
 
-const (
-	msgFormatError = "⚠️ Не вдається прочитати графік Львівобленерго — схоже, змінився формат сайту.\n" +
-		"Поки бот не полагоджено, перевіряйте вручну: https://poweron.loe.lviv.ua"
-	msgFormatFixed = "✅ Бот знову читає графік Львівобленерго."
-)
+const msgFormatError = "⚠️ Не вдається прочитати графік Львівобленерго — схоже, змінився формат сайту.\n" +
+	"Поки бот не полагоджено, перевіряйте вручну: https://poweron.loe.lviv.ua"
 
-// FormatChanges renders one Telegram message for changes that share a date, e.g.
+// formatChanges renders one Telegram message for changes that share a date, e.g.
 //
 //	📅 Графік на завтра, 30.11
 //
@@ -27,7 +23,7 @@ const (
 //	🟢 Світло буде весь день
 //
 // names maps a group id to its display name.
-func FormatChanges(changes []state.Change, names map[string]string, today time.Time) string {
+func formatChanges(changes []change, names map[string]string, today time.Time) string {
 	if len(changes) == 0 {
 		return ""
 	}
@@ -60,9 +56,9 @@ func FormatChanges(changes []state.Change, names map[string]string, today time.T
 	return b.String()
 }
 
-// GroupByDate splits changes into runs sharing a date, keeping first-seen order.
-func GroupByDate(changes []state.Change) [][]state.Change {
-	var groups [][]state.Change
+// groupByDate splits changes into runs sharing a date, keeping first-seen order.
+func groupByDate(changes []change) [][]change {
+	var groups [][]change
 	index := map[time.Time]int{}
 	for _, c := range changes {
 		i, ok := index[c.Schedule.Date]

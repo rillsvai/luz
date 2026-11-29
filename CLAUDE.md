@@ -20,7 +20,6 @@ de luz de Lvivoblenergo (Малиняки 1.1, Муроване 2.1).
 ## Contexto
 
 - Lo ejecuta GitHub Actions (`.github/workflows/bot.yml`, job `check`), lanzado
-  cada 10 min por cron-job.org vía `workflow_dispatch`. El `schedule` de GitHub
-  se quitó por poco fiable.
+  cada 10 min por cron-job.org vía `workflow_dispatch`.
 - El bot guarda lo ya avisado en `state.json` y lo sube él mismo a `master`.
 - `PLAN.md` es solo local (excluido de git).

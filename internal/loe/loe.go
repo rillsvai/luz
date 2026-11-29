@@ -28,23 +28,10 @@ var (
 	intervalRe = regexp.MustCompile(`з (\d{2}:\d{2}) до (\d{2}:\d{2})`)
 )
 
-// Format errors: the API answered, but not in a shape we understand.
-// They usually mean the API changed and the parser needs updating.
-var (
-	ErrUnexpectedResponse = errors.New("unexpected API response")
-	ErrDateNotFound       = errors.New("schedule date not found")
-	ErrGroupNotFound      = errors.New("group not found in schedule")
-	ErrUnrecognizedLine   = errors.New("unrecognized group line")
-)
-
-// IsFormatError reports whether err means the API format changed, as opposed
-// to a transient network or server failure.
-func IsFormatError(err error) bool {
-	return errors.Is(err, ErrUnexpectedResponse) ||
-		errors.Is(err, ErrDateNotFound) ||
-		errors.Is(err, ErrGroupNotFound) ||
-		errors.Is(err, ErrUnrecognizedLine)
-}
+// ErrFormat means the API answered, but not in a shape we understand: the
+// API probably changed and the parser needs updating. Other errors (network,
+// 5xx) are transient.
+var ErrFormat = errors.New("unexpected schedule format")
 
 // Outage is a period without power, as "HH:MM" Kyiv local time.
 type Outage struct {
@@ -105,7 +92,7 @@ func FetchPages(ctx context.Context, client *http.Client, url string) ([]string,
 	}
 	menus, err := decodeMenus(body)
 	if err != nil {
-		return nil, fmt.Errorf("decode schedules: %w: %w", ErrUnexpectedResponse, err)
+		return nil, fmt.Errorf("%w: decode: %w", ErrFormat, err)
 	}
 
 	var pages []string
@@ -162,7 +149,7 @@ func Parse(rawHTML, group string) (Schedule, error) {
 
 	m := dateRe.FindStringSubmatch(text)
 	if m == nil {
-		return Schedule{}, ErrDateNotFound
+		return Schedule{}, fmt.Errorf("%w: date not found", ErrFormat)
 	}
 	date, err := time.ParseInLocation("02.01.2006", m[1], Location)
 	if err != nil {
@@ -184,11 +171,11 @@ func Parse(rawHTML, group string) (Schedule, error) {
 			s.Outages = append(s.Outages, Outage{From: iv[1], To: iv[2]})
 		}
 		if len(s.Outages) == 0 {
-			return Schedule{}, fmt.Errorf("%w %s: %q", ErrUnrecognizedLine, group, strings.TrimSpace(line))
+			return Schedule{}, fmt.Errorf("%w: group %s: %q", ErrFormat, group, strings.TrimSpace(line))
 		}
 		return s, nil
 	}
-	return Schedule{}, fmt.Errorf("%w: %s", ErrGroupNotFound, group)
+	return Schedule{}, fmt.Errorf("%w: group %s not found", ErrFormat, group)
 }
 
 func mustLoadLocation(name string) *time.Location {

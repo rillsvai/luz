@@ -12,8 +12,7 @@ schedule for our groups is published or changes:
 
 Written in Go, standard library only. Runs for free on GitHub Actions,
 triggered every 10 minutes by [cron-job.org](https://cron-job.org) through the
-GitHub API (`workflow_dispatch`). GitHub's built-in `schedule` trigger turned
-out to be too unreliable for this: most scheduled runs were delayed or dropped.
+GitHub API (`workflow_dispatch`).
 
 ## Vibe coded
 

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/rillsvai/luz/internal/loe"
-	"github.com/rillsvai/luz/internal/state"
 )
 
 // Group is a Lvivoblenergo outage group and the name shown in messages.
@@ -36,12 +35,12 @@ type Config struct {
 // Run performs one check: fetch, compare with the saved state, announce
 // changes and, if cfg.Persist is set, save the state.
 func Run(ctx context.Context, cfg Config, now time.Time) (err error) {
-	st, err := state.Load(cfg.StatePath)
+	st, err := loadState(cfg.StatePath)
 	if err != nil {
 		return err
 	}
 	if cfg.Persist {
-		defer func() { err = errors.Join(err, st.Save(cfg.StatePath)) }()
+		defer func() { err = errors.Join(err, st.save(cfg.StatePath)) }()
 	}
 	today := startOfDay(now)
 
@@ -56,7 +55,7 @@ func Run(ctx context.Context, cfg Config, now time.Time) (err error) {
 	if err != nil {
 		// Transient failures (network, 5xx) are retried silently next run.
 		// A format change is announced once, then only logged.
-		if loe.IsFormatError(err) && !st.FormatError {
+		if errors.Is(err, loe.ErrFormat) && !st.FormatError {
 			if sendErr := cfg.Sender.Send(ctx, msgFormatError); sendErr != nil {
 				return errors.Join(err, sendErr)
 			}
@@ -65,21 +64,16 @@ func Run(ctx context.Context, cfg Config, now time.Time) (err error) {
 		return err
 	}
 
-	if st.FormatError {
-		if err := cfg.Sender.Send(ctx, msgFormatFixed); err != nil {
-			return err
-		}
-		st.FormatError = false
-	}
+	st.FormatError = false // parsing works again; alert on the next breakage
 
-	for _, day := range GroupByDate(st.Changed(schedules, today)) {
-		if err := cfg.Sender.Send(ctx, FormatChanges(day, names, today)); err != nil {
+	for _, day := range groupByDate(st.changed(schedules, today)) {
+		if err := cfg.Sender.Send(ctx, formatChanges(day, names, today)); err != nil {
 			return err // not recorded, so it is retried next run
 		}
 		for _, c := range day {
-			st.Record(c.Schedule)
+			st.record(c.Schedule)
 		}
 	}
-	st.Prune(today)
+	st.prune(today)
 	return nil
 }

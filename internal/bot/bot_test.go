@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/rillsvai/luz/internal/loe"
-	"github.com/rillsvai/luz/internal/state"
 )
 
 // fakeSender records messages and can be told to fail.
@@ -121,7 +120,10 @@ func TestRun(t *testing.T) {
 	step("format change stays quiet", true)
 
 	setPages(changed)
-	step("recovery is announced", false, msgFormatFixed)
+	step("recovery is silent", false)
+
+	setPages(page("29.11.2026", evening, "Щось нове."))
+	step("a new breakage alerts again", true, msgFormatError)
 
 	setPages(page("29.11.2026", "Електроенергії немає з 08:00 до 10:00.", "Електроенергії немає з 12:00 до 16:00."))
 	out.fail = true
@@ -157,7 +159,7 @@ func TestRun_dryRunDoesNotSave(t *testing.T) {
 	if err := Run(t.Context(), testConfig(srv, &fakeSender{}, statePath, false), time.Now()); err != nil {
 		t.Fatalf("run() error = %v", err)
 	}
-	if st, err := state.Load(statePath); err != nil || len(st.Groups) != 0 {
+	if st, err := loadState(statePath); err != nil || len(st.Groups) != 0 {
 		t.Errorf("state = %+v, %v; want nothing saved", st, err)
 	}
 }

@@ -108,7 +108,7 @@ func TestParse(t *testing.T) {
 		page    string
 		group   string
 		want    Schedule
-		wantErr error
+		wantErr bool
 	}{
 		{
 			name:  "real page, one outage",
@@ -142,36 +142,39 @@ func TestParse(t *testing.T) {
 			name:    "group 1.1 does not match 1.10",
 			page:    `<p>Графік погодинних відключень на 29.11.2026</p><p>Група 1.10. Електроенергія є.</p>`,
 			group:   "1.1",
-			wantErr: ErrGroupNotFound,
+			wantErr: true,
 		},
 		{
 			name:    "group missing",
 			page:    realPage,
 			group:   "6.2",
-			wantErr: ErrGroupNotFound,
+			wantErr: true,
 		},
 		{
 			name:    "date missing",
 			page:    `<p>Група 1.1. Електроенергія є.</p>`,
 			group:   "1.1",
-			wantErr: ErrDateNotFound,
+			wantErr: true,
 		},
 		{
 			name:    "unknown line format",
 			page:    `<p>Графік погодинних відключень на 29.11.2026</p><p>Група 1.1. Уточнюється.</p>`,
 			group:   "1.1",
-			wantErr: ErrUnrecognizedLine,
+			wantErr: true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := Parse(tt.page, tt.group)
-			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("Parse() error = %v, want %v", err, tt.wantErr)
-			}
-			if tt.wantErr != nil {
+			if tt.wantErr {
+				if !errors.Is(err, ErrFormat) {
+					t.Fatalf("Parse() error = %v, want ErrFormat", err)
+				}
 				return
+			}
+			if err != nil {
+				t.Fatalf("Parse() error = %v", err)
 			}
 			if got.Group != tt.want.Group {
 				t.Errorf("Group = %q, want %q", got.Group, tt.want.Group)
