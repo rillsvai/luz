@@ -1,7 +1,7 @@
 package telegram
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,7 +39,7 @@ func TestClient_Send(t *testing.T) {
 			var gotBody map[string]string
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				gotPath, gotMethod, gotType = r.URL.Path, r.Method, r.Header.Get("Content-Type")
-				if err := json.NewDecoder(r.Body).Decode(&gotBody); err != nil {
+				if err := json.UnmarshalRead(r.Body, &gotBody); err != nil {
 					t.Errorf("decode request body: %v", err)
 				}
 				w.WriteHeader(tt.status)

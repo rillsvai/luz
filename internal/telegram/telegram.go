@@ -4,7 +4,7 @@ package telegram
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -58,11 +58,7 @@ func (c *Client) Send(ctx context.Context, text string) error {
 		OK          bool   `json:"ok"`
 		Description string `json:"description"`
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return fmt.Errorf("telegram: read response: %w", err)
-	}
-	if err := json.Unmarshal(body, &result); err != nil {
+	if err := json.UnmarshalRead(io.LimitReader(resp.Body, 1<<20), &result); err != nil {
 		return fmt.Errorf("telegram: unexpected response (status %s)", resp.Status)
 	}
 	if !result.OK {
