@@ -2,7 +2,7 @@ name: luz
 
 on:
   schedule:
-    - cron: "*/10 * * * *" # every 10 minutes (GitHub may delay runs a few minutes)
+    - cron: "3-59/10 * * * *" # every 10 min at :03, :13…; avoids the busy top of the hour
   workflow_dispatch: # "Run workflow" button for manual runs
   push:
     branches: [master]
