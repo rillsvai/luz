@@ -1,4 +1,4 @@
-package main
+package bot
 
 import (
 	"context"
@@ -11,6 +11,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rillsvai/luz/internal/loe"
+	"github.com/rillsvai/luz/internal/state"
 )
 
 // fakeSender records messages and can be told to fail.
@@ -38,6 +41,18 @@ const (
 	evening = "Електроенергії немає з 18:00 до 21:00."
 	midday  = "Електроенергії немає з 11:30 до 15:00."
 )
+
+// testConfig points Run at a fake API, watching groups 1.1 and 2.1.
+func testConfig(srv *httptest.Server, out Sender, statePath string, persist bool) Config {
+	return Config{
+		Client:    srv.Client(),
+		APIURL:    srv.URL,
+		Groups:    []Group{{ID: "1.1", Name: "Малиняки"}, {ID: "2.1", Name: "Муроване"}},
+		Sender:    out,
+		StatePath: statePath,
+		Persist:   persist,
+	}
+}
 
 // fakeAPI serves whatever body is currently stored in it.
 func fakeAPI(t *testing.T) (*httptest.Server, func(pages ...string)) {
@@ -67,13 +82,13 @@ func TestRun(t *testing.T) {
 	t.Parallel()
 	srv, setPages := fakeAPI(t)
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	now := time.Date(2026, 11, 29, 10, 0, 0, 0, kyiv)
+	now := time.Date(2026, 11, 29, 10, 0, 0, 0, loe.Location)
 	out := &fakeSender{}
 
 	step := func(name string, wantErr bool, want ...string) {
 		t.Helper()
 		out.sent = nil
-		err := run(t.Context(), srv.Client(), srv.URL, out, statePath, now, true)
+		err := Run(t.Context(), testConfig(srv, out, statePath, true), now)
 		if (err != nil) != wantErr {
 			t.Fatalf("%s: run() error = %v, wantErr %v", name, err, wantErr)
 		}
@@ -124,7 +139,7 @@ func TestRun_transientErrorIsSilent(t *testing.T) {
 	t.Cleanup(srv.Close)
 	out := &fakeSender{}
 
-	err := run(t.Context(), srv.Client(), srv.URL, out, filepath.Join(t.TempDir(), "state.json"), time.Now(), true)
+	err := Run(t.Context(), testConfig(srv, out, filepath.Join(t.TempDir(), "state.json"), true), time.Now())
 	if err == nil {
 		t.Fatal("run() error = nil, want error")
 	}
@@ -139,10 +154,10 @@ func TestRun_dryRunDoesNotSave(t *testing.T) {
 	setPages(page("29.11.2026", power, power))
 	statePath := filepath.Join(t.TempDir(), "state.json")
 
-	if err := run(t.Context(), srv.Client(), srv.URL, &fakeSender{}, statePath, time.Now(), false); err != nil {
+	if err := Run(t.Context(), testConfig(srv, &fakeSender{}, statePath, false), time.Now()); err != nil {
 		t.Fatalf("run() error = %v", err)
 	}
-	if st, err := LoadState(statePath); err != nil || len(st.Groups) != 0 {
+	if st, err := state.Load(statePath); err != nil || len(st.Groups) != 0 {
 		t.Errorf("state = %+v, %v; want nothing saved", st, err)
 	}
 }

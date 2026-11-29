@@ -1,4 +1,5 @@
-package main
+// Package telegram sends messages through the Telegram Bot API.
+package telegram
 
 import (
 	"bytes"
@@ -11,39 +12,39 @@ import (
 	"net/url"
 )
 
-const telegramAPI = "https://api.telegram.org"
+const apiURL = "https://api.telegram.org"
 
-// Telegram sends messages to one chat through the Bot API.
-type Telegram struct {
+// Client sends messages to one chat through the Bot API.
+type Client struct {
 	client  *http.Client
 	baseURL string
 	token   string
 	chatID  string
 }
 
-// NewTelegram returns a Telegram client for the given bot token and chat.
-func NewTelegram(client *http.Client, token, chatID string) *Telegram {
-	return &Telegram{client: client, baseURL: telegramAPI, token: token, chatID: chatID}
+// New returns a client for the given bot token and chat.
+func New(client *http.Client, token, chatID string) *Client {
+	return &Client{client: client, baseURL: apiURL, token: token, chatID: chatID}
 }
 
 // Send posts text to the configured chat.
 //
 // Errors never contain the bot token: it is part of the request URL, and
 // *url.Error would otherwise print it.
-func (t *Telegram) Send(ctx context.Context, text string) error {
-	payload, err := json.Marshal(map[string]string{"chat_id": t.chatID, "text": text})
+func (c *Client) Send(ctx context.Context, text string) error {
+	payload, err := json.Marshal(map[string]string{"chat_id": c.chatID, "text": text})
 	if err != nil {
 		return fmt.Errorf("encode message: %w", err)
 	}
 
-	endpoint := t.baseURL + "/bot" + t.token + "/sendMessage"
+	endpoint := c.baseURL + "/bot" + c.token + "/sendMessage"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return errors.New("telegram: build request")
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := t.client.Do(req)
+	resp, err := c.client.Do(req)
 	if err != nil {
 		if urlErr, ok := errors.AsType[*url.Error](err); ok {
 			err = urlErr.Err // drop the URL, which contains the token

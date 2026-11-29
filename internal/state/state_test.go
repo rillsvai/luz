@@ -1,4 +1,4 @@
-package main
+package state
 
 import (
 	"os"
@@ -6,22 +6,24 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/rillsvai/luz/internal/loe"
 )
 
-func day(d int) time.Time { return time.Date(2026, time.November, d, 0, 0, 0, 0, kyiv) }
+func day(d int) time.Time { return time.Date(2026, time.November, d, 0, 0, 0, 0, loe.Location) }
 
-func TestLoadState(t *testing.T) {
+func TestLoad(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 
 	t.Run("missing file gives empty state", func(t *testing.T) {
 		t.Parallel()
-		st, err := LoadState(filepath.Join(dir, "missing.json"))
+		st, err := Load(filepath.Join(dir, "missing.json"))
 		if err != nil {
-			t.Fatalf("LoadState() error = %v", err)
+			t.Fatalf("Load() error = %v", err)
 		}
 		if st.Groups == nil || len(st.Groups) != 0 || st.FormatError {
-			t.Errorf("LoadState() = %+v, want empty state", st)
+			t.Errorf("Load() = %+v, want empty state", st)
 		}
 	})
 
@@ -31,8 +33,8 @@ func TestLoadState(t *testing.T) {
 		if err := os.WriteFile(path, []byte("{nope"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := LoadState(path); err == nil {
-			t.Error("LoadState() error = nil, want parse error")
+		if _, err := Load(path); err == nil {
+			t.Error("Load() error = nil, want parse error")
 		}
 	})
 }
@@ -48,9 +50,9 @@ func TestState_Save(t *testing.T) {
 	if err := want.Save(path); err != nil {
 		t.Fatalf("Save() error = %v", err)
 	}
-	got, err := LoadState(path)
+	got, err := Load(path)
 	if err != nil {
-		t.Fatalf("LoadState() error = %v", err)
+		t.Fatalf("Load() error = %v", err)
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("round trip = %+v, want %+v", got, want)
@@ -62,59 +64,59 @@ func TestState_Save(t *testing.T) {
 
 func TestState_Changed(t *testing.T) {
 	t.Parallel()
-	evening := Schedule{Group: "1.1", Date: day(29), Outages: []Outage{{"18:00", "21:00"}}}
-	morning := Schedule{Group: "1.1", Date: day(29), Outages: []Outage{{"08:00", "11:30"}}}
-	otherGroup := Schedule{Group: "2.1", Date: day(29), Outages: []Outage{{"18:00", "21:00"}}}
-	tomorrow := Schedule{Group: "1.1", Date: day(30)}
-	yesterday := Schedule{Group: "1.1", Date: day(28), Outages: []Outage{{"10:00", "12:00"}}}
+	evening := loe.Schedule{Group: "1.1", Date: day(29), Outages: []loe.Outage{{From: "18:00", To: "21:00"}}}
+	morning := loe.Schedule{Group: "1.1", Date: day(29), Outages: []loe.Outage{{From: "08:00", To: "11:30"}}}
+	otherGroup := loe.Schedule{Group: "2.1", Date: day(29), Outages: []loe.Outage{{From: "18:00", To: "21:00"}}}
+	tomorrow := loe.Schedule{Group: "1.1", Date: day(30)}
+	yesterday := loe.Schedule{Group: "1.1", Date: day(28), Outages: []loe.Outage{{From: "10:00", To: "12:00"}}}
 	announced := map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}}
 
 	tests := []struct {
 		name      string
 		announced map[string]map[string]string
-		schedules []Schedule
+		schedules []loe.Schedule
 		want      []Change
 	}{
 		{
 			name:      "new date",
 			announced: map[string]map[string]string{},
-			schedules: []Schedule{evening},
+			schedules: []loe.Schedule{evening},
 			want:      []Change{{Schedule: evening}},
 		},
 		{
 			name:      "already announced",
 			announced: announced,
-			schedules: []Schedule{evening},
+			schedules: []loe.Schedule{evening},
 			want:      nil,
 		},
 		{
 			name:      "schedule changed",
 			announced: announced,
-			schedules: []Schedule{morning},
+			schedules: []loe.Schedule{morning},
 			want:      []Change{{Schedule: morning, Updated: true}},
 		},
 		{
 			name:      "same schedule in another group is new",
 			announced: announced,
-			schedules: []Schedule{evening, otherGroup},
+			schedules: []loe.Schedule{evening, otherGroup},
 			want:      []Change{{Schedule: otherGroup}},
 		},
 		{
 			name:      "tomorrow published",
 			announced: announced,
-			schedules: []Schedule{evening, tomorrow},
+			schedules: []loe.Schedule{evening, tomorrow},
 			want:      []Change{{Schedule: tomorrow}},
 		},
 		{
 			name:      "past dates ignored",
 			announced: map[string]map[string]string{},
-			schedules: []Schedule{yesterday},
+			schedules: []loe.Schedule{yesterday},
 			want:      nil,
 		},
 		{
 			name:      "duplicate group and date reported once",
 			announced: map[string]map[string]string{},
-			schedules: []Schedule{evening, evening},
+			schedules: []loe.Schedule{evening, evening},
 			want:      []Change{{Schedule: evening}},
 		},
 	}
@@ -132,7 +134,7 @@ func TestState_Changed(t *testing.T) {
 func TestState_Record(t *testing.T) {
 	t.Parallel()
 	st := &State{Groups: map[string]map[string]string{}}
-	st.Record(Schedule{Group: "2.1", Date: day(30), Outages: []Outage{{"08:00", "10:00"}}})
+	st.Record(loe.Schedule{Group: "2.1", Date: day(30), Outages: []loe.Outage{{From: "08:00", To: "10:00"}}})
 	if got := st.Groups["2.1"]["2026-11-30"]; got != "08:00-10:00" {
 		t.Errorf("Groups[2.1][2026-11-30] = %q, want %q", got, "08:00-10:00")
 	}

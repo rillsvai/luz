@@ -1,9 +1,12 @@
-package main
+package bot
 
 import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/rillsvai/luz/internal/loe"
+	"github.com/rillsvai/luz/internal/state"
 )
 
 const (
@@ -24,7 +27,7 @@ const (
 //	🟢 Світло буде весь день
 //
 // names maps a group id to its display name.
-func FormatChanges(changes []Change, names map[string]string, today time.Time) string {
+func FormatChanges(changes []state.Change, names map[string]string, today time.Time) string {
 	if len(changes) == 0 {
 		return ""
 	}
@@ -58,8 +61,8 @@ func FormatChanges(changes []Change, names map[string]string, today time.Time) s
 }
 
 // GroupByDate splits changes into runs sharing a date, keeping first-seen order.
-func GroupByDate(changes []Change) [][]Change {
-	var groups [][]Change
+func GroupByDate(changes []state.Change) [][]state.Change {
+	var groups [][]state.Change
 	index := map[time.Time]int{}
 	for _, c := range changes {
 		i, ok := index[c.Schedule.Date]
@@ -87,6 +90,6 @@ func dayLabel(date, today time.Time) string {
 
 // startOfDay returns midnight of t's day in Kyiv.
 func startOfDay(t time.Time) time.Time {
-	y, m, d := t.In(kyiv).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, kyiv)
+	y, m, d := t.In(loe.Location).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, loe.Location)
 }

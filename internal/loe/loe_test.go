@@ -1,4 +1,4 @@
-package main
+package loe
 
 import (
 	"errors"
@@ -42,7 +42,7 @@ func TestSchedule_Summary(t *testing.T) {
 	}
 }
 
-func TestFetchSchedules(t *testing.T) {
+func TestFetchPages(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
@@ -89,20 +89,20 @@ func TestFetchSchedules(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			got, err := FetchSchedules(t.Context(), srv.Client(), srv.URL)
+			got, err := FetchPages(t.Context(), srv.Client(), srv.URL)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("FetchSchedules() error = %v, wantErr %v", err, tt.wantErr)
+				t.Fatalf("FetchPages() error = %v, wantErr %v", err, tt.wantErr)
 			}
 			if !slices.Equal(got, tt.want) {
-				t.Errorf("FetchSchedules() = %q, want %q", got, tt.want)
+				t.Errorf("FetchPages() = %q, want %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestParseSchedule(t *testing.T) {
+func TestParse(t *testing.T) {
 	t.Parallel()
-	nov29 := time.Date(2026, time.November, 29, 0, 0, 0, 0, kyiv)
+	nov29 := time.Date(2026, time.November, 29, 0, 0, 0, 0, Location)
 	tests := []struct {
 		name    string
 		page    string
@@ -166,9 +166,9 @@ func TestParseSchedule(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := ParseSchedule(tt.page, tt.group)
+			got, err := Parse(tt.page, tt.group)
 			if !errors.Is(err, tt.wantErr) {
-				t.Fatalf("ParseSchedule() error = %v, want %v", err, tt.wantErr)
+				t.Fatalf("Parse() error = %v, want %v", err, tt.wantErr)
 			}
 			if tt.wantErr != nil {
 				return

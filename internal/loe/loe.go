@@ -1,4 +1,5 @@
-package main
+// Package loe reads the power outage schedules published by Lvivoblenergo (LOE).
+package loe
 
 import (
 	"bytes"
@@ -15,10 +16,11 @@ import (
 	_ "time/tzdata" // GitHub runners may lack zoneinfo; embed it.
 )
 
-// scheduleURL is Lvivoblenergo's public (undocumented) schedule endpoint.
-const scheduleURL = "https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"
+// URL is Lvivoblenergo's public (undocumented) schedule endpoint.
+const URL = "https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"
 
-var kyiv = mustLoadLocation("Europe/Kyiv")
+// Location is the time zone of all schedule dates and times.
+var Location = mustLoadLocation("Europe/Kyiv")
 
 var (
 	tagRe      = regexp.MustCompile(`<[^>]+>`)
@@ -79,9 +81,9 @@ type menu struct {
 	} `json:"menuItems"`
 }
 
-// FetchSchedules downloads the published schedule pages (today, tomorrow…)
+// FetchPages downloads the published schedule pages (today, tomorrow…)
 // and returns the raw HTML of every non-empty one.
-func FetchSchedules(ctx context.Context, client *http.Client, url string) ([]string, error) {
+func FetchPages(ctx context.Context, client *http.Client, url string) ([]string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -117,17 +119,17 @@ func FetchSchedules(ctx context.Context, client *http.Client, url string) ([]str
 	return pages, nil
 }
 
-// FetchGroupSchedules fetches all published schedules and parses them for
+// Fetch fetches all published schedules and parses them for
 // each group, ordered by page, then by the order of groups.
-func FetchGroupSchedules(ctx context.Context, client *http.Client, url string, groups ...string) ([]Schedule, error) {
-	pages, err := FetchSchedules(ctx, client, url)
+func Fetch(ctx context.Context, client *http.Client, url string, groups ...string) ([]Schedule, error) {
+	pages, err := FetchPages(ctx, client, url)
 	if err != nil {
 		return nil, err
 	}
 	schedules := make([]Schedule, 0, len(pages)*len(groups))
 	for _, page := range pages {
 		for _, group := range groups {
-			s, err := ParseSchedule(page, group)
+			s, err := Parse(page, group)
 			if err != nil {
 				return nil, err
 			}
@@ -153,16 +155,16 @@ func decodeMenus(body []byte) ([]menu, error) {
 	return collection.Members, err
 }
 
-// ParseSchedule extracts the date and the outages of group (e.g. "1.1")
+// Parse extracts the date and the outages of group (e.g. "1.1")
 // from one schedule page.
-func ParseSchedule(rawHTML, group string) (Schedule, error) {
+func Parse(rawHTML, group string) (Schedule, error) {
 	text := html.UnescapeString(tagRe.ReplaceAllString(rawHTML, "\n"))
 
 	m := dateRe.FindStringSubmatch(text)
 	if m == nil {
 		return Schedule{}, ErrDateNotFound
 	}
-	date, err := time.ParseInLocation("02.01.2006", m[1], kyiv)
+	date, err := time.ParseInLocation("02.01.2006", m[1], Location)
 	if err != nil {
 		return Schedule{}, fmt.Errorf("parse schedule date %q: %w", m[1], err)
 	}

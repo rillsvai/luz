@@ -1,4 +1,5 @@
-package main
+// Package state remembers which schedules were already announced (state.json).
+package state
 
 import (
 	"encoding/json"
@@ -8,6 +9,8 @@ import (
 	"maps"
 	"os"
 	"time"
+
+	"github.com/rillsvai/luz/internal/loe"
 )
 
 // dateKey is the date key layout in State.Groups; ISO dates sort as strings.
@@ -24,12 +27,12 @@ type State struct {
 
 // Change is a schedule that must be announced.
 type Change struct {
-	Schedule Schedule
+	Schedule loe.Schedule
 	Updated  bool // a different schedule for this group and date was announced before
 }
 
-// LoadState reads the state file. A missing file yields an empty state.
-func LoadState(path string) (*State, error) {
+// Load reads the state file. A missing file yields an empty state.
+func Load(path string) (*State, error) {
 	st := &State{}
 	data, err := os.ReadFile(path)
 	switch {
@@ -65,7 +68,7 @@ func (st *State) Save(path string) error {
 
 // Changed returns the schedules for today or later that differ from what was
 // last announced, in input order. Duplicate group+date pairs are reported once.
-func (st *State) Changed(schedules []Schedule, today time.Time) []Change {
+func (st *State) Changed(schedules []loe.Schedule, today time.Time) []Change {
 	var changes []Change
 	seen := map[string]bool{}
 	for _, s := range schedules {
@@ -82,7 +85,7 @@ func (st *State) Changed(schedules []Schedule, today time.Time) []Change {
 }
 
 // Record marks s as announced.
-func (st *State) Record(s Schedule) {
+func (st *State) Record(s loe.Schedule) {
 	if st.Groups[s.Group] == nil {
 		st.Groups[s.Group] = map[string]string{}
 	}

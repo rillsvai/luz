@@ -1,4 +1,4 @@
-package main
+package telegram
 
 import (
 	"encoding/json"
@@ -10,7 +10,7 @@ import (
 
 const testToken = "123:secret-token"
 
-func TestTelegram_Send(t *testing.T) {
+func TestClient_Send(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
@@ -47,7 +47,7 @@ func TestTelegram_Send(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			tg := NewTelegram(srv.Client(), testToken, "-100123")
+			tg := New(srv.Client(), testToken, "-100123")
 			tg.baseURL = srv.URL
 
 			err := tg.Send(t.Context(), "Привіт 💡")
@@ -71,12 +71,12 @@ func TestTelegram_Send(t *testing.T) {
 	}
 }
 
-func TestTelegram_Send_errorHidesToken(t *testing.T) {
+func TestClient_Send_errorHidesToken(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close() // connection refused
 
-	tg := NewTelegram(http.DefaultClient, testToken, "-100123")
+	tg := New(http.DefaultClient, testToken, "-100123")
 	tg.baseURL = srv.URL
 
 	err := tg.Send(t.Context(), "hi")
