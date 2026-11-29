@@ -1,9 +1,11 @@
 name: luz
 
 on:
-  schedule:
-    - cron: "3-59/10 * * * *" # every 10 min at :03, :13…; avoids the busy top of the hour
-  workflow_dispatch: # "Run workflow" button for manual runs
+  # Triggered every 10 min by cron-job.org through the GitHub API
+  # (POST .../actions/workflows/bot.yml/dispatches). GitHub's own `schedule`
+  # was too unreliable: most runs were delayed or dropped.
+  # Also the "Run workflow" button for manual runs.
+  workflow_dispatch:
   push:
     branches: [master]
   pull_request:
@@ -24,7 +26,7 @@ jobs:
       - run: go test -race ./...
 
   check:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
