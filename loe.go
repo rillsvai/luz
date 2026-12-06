@@ -57,7 +57,7 @@ func fetch(ctx context.Context, url string) ([][]schedule, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%w: endpoint gone (status %s)", errFormat, resp.Status) 
+		return nil, fmt.Errorf("%w: endpoint gone (status %s)", errFormat, resp.Status)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch schedules: unexpected status %s", resp.Status)
@@ -72,19 +72,25 @@ func fetch(ctx context.Context, url string) ([][]schedule, error) {
 // parsePages parses the published pages (today, tomorrow…), one date each,
 // skipping empty ones: one slice per page, with the groups of names in order.
 func parsePages(body []byte) ([][]schedule, error) {
-	var res struct {
-		Members []struct {
-			MenuItems []struct {
-				RawHTML string `json:"rawHtml"`
-			} `json:"menuItems"`
-		} `json:"hydra:member"`
+	type menu struct {
+		MenuItems []struct {
+			RawHTML string `json:"rawHtml"`
+		} `json:"menuItems"`
 	}
-	if err := json.Unmarshal(body, &res); err != nil {
-		return nil, fmt.Errorf("%w: decode: %w", errFormat, err)
+	// LOE switches between a plain array of menus and {"hydra:member": [...]}.
+	var menus []menu
+	if err := json.Unmarshal(body, &menus); err != nil {
+		var res struct {
+			Members []menu `json:"hydra:member"`
+		}
+		if err := json.Unmarshal(body, &res); err != nil {
+			return nil, fmt.Errorf("%w: decode: %w", errFormat, err)
+		}
+		menus = res.Members
 	}
 
 	var days [][]schedule
-	for _, m := range res.Members {
+	for _, m := range menus {
 		for _, item := range m.MenuItems {
 			if strings.TrimSpace(item.RawHTML) == "" {
 				continue

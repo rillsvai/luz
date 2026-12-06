@@ -92,3 +92,19 @@ func TestParse(t *testing.T) {
 		})
 	}
 }
+
+func TestParsePages_bothShapes(t *testing.T) {
+	t.Parallel()
+	want := [][]schedule{{
+		{Group: "1.1", Date: time.Date(2026, time.November, 29, 0, 0, 0, 0, kyiv)},
+		{Group: "2.1", Date: time.Date(2026, time.November, 29, 0, 0, 0, 0, kyiv)},
+	}}
+	for _, body := range []string{
+		`[{"id":9,"menuItems":[{"rawHtml":"<p>Графік погодинних відключень на 29.11.2026</p><p>Група 1.1. Електроенергія є.</p><p>Група 2.1. Електроенергія є.</p>"},{"rawHtml":""}]}]`,
+		`{"hydra:member":[{"menuItems":[{"rawHtml":"<p>Графік погодинних відключень на 29.11.2026</p><p>Група 1.1. Електроенергія є.</p><p>Група 2.1. Електроенергія є.</p>"},{"rawHtml":""}]}]}`,
+	} {
+		got, err := parsePages([]byte(body))
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+}
