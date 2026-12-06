@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,7 +20,7 @@ func TestLoadState(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Load() error = %v", err)
 		}
-		if st.Groups == nil || len(st.Groups) != 0 || st.FormatError {
+		if st.Chats == nil || len(st.Chats) != 0 || st.FormatError {
 			t.Errorf("Load() = %+v, want empty state", st)
 		}
 	})
@@ -40,7 +41,7 @@ func TestState_save(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "state.json")
 	want := &state{
-		Groups:      map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}},
+		Chats:       map[string]groups{"-100": {"1.1": {"2026-11-29": "18:00-21:00"}}},
 		FormatError: true,
 	}
 
@@ -66,17 +67,18 @@ func TestState_changed(t *testing.T) {
 	otherGroup := loe.Schedule{Group: "2.1", Date: day(29), Outages: []loe.Outage{{From: "18:00", To: "21:00"}}}
 	tomorrow := loe.Schedule{Group: "1.1", Date: day(30)}
 	yesterday := loe.Schedule{Group: "1.1", Date: day(28), Outages: []loe.Outage{{From: "10:00", To: "12:00"}}}
-	announced := map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}}
+	announced := map[string]groups{"-100": {"1.1": {"2026-11-29": "18:00-21:00"}}}
 
 	tests := []struct {
 		name      string
-		announced map[string]map[string]string
+		chat      string // default "-100"
+		announced map[string]groups
 		schedules []loe.Schedule
 		want      []change
 	}{
 		{
 			name:      "new date",
-			announced: map[string]map[string]string{},
+			announced: map[string]groups{},
 			schedules: []loe.Schedule{evening},
 			want:      []change{{Schedule: evening}},
 		},
@@ -99,6 +101,13 @@ func TestState_changed(t *testing.T) {
 			want:      []change{{Schedule: otherGroup}},
 		},
 		{
+			name:      "same schedule in another chat is new",
+			chat:      "-200",
+			announced: announced,
+			schedules: []loe.Schedule{evening},
+			want:      []change{{Schedule: evening}},
+		},
+		{
 			name:      "tomorrow published",
 			announced: announced,
 			schedules: []loe.Schedule{evening, tomorrow},
@@ -106,7 +115,7 @@ func TestState_changed(t *testing.T) {
 		},
 		{
 			name:      "past dates ignored",
-			announced: map[string]map[string]string{},
+			announced: map[string]groups{},
 			schedules: []loe.Schedule{yesterday},
 			want:      nil,
 		},
@@ -114,32 +123,23 @@ func TestState_changed(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			st := &state{Groups: tt.announced}
-			if got := st.changed(tt.schedules, day(29)); !reflect.DeepEqual(got, tt.want) {
+			st := &state{Chats: tt.announced}
+			if got := st.changed(cmp.Or(tt.chat, "-100"), tt.schedules, day(29)); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("changed() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestState_record(t *testing.T) {
-	t.Parallel()
-	st := &state{Groups: map[string]map[string]string{}}
-	st.record(loe.Schedule{Group: "2.1", Date: day(30), Outages: []loe.Outage{{From: "08:00", To: "10:00"}}})
-	if got := st.Groups["2.1"]["2026-11-30"]; got != "08:00-10:00" {
-		t.Errorf("Groups[2.1][2026-11-30] = %q, want %q", got, "08:00-10:00")
-	}
-}
-
 func TestState_prune(t *testing.T) {
 	t.Parallel()
-	st := &state{Groups: map[string]map[string]string{
-		"1.1": {"2026-11-28": "power", "2026-11-29": "18:00-21:00"},
-		"2.1": {"2026-11-28": "power"},
+	st := &state{Chats: map[string]groups{
+		"-100": {"1.1": {"2026-11-28": "power", "2026-11-29": "18:00-21:00"}, "2.1": {"2026-11-28": "power"}},
+		"-200": {"1.1": {"2026-11-28": "power"}},
 	}}
 	st.prune(day(29))
-	want := map[string]map[string]string{"1.1": {"2026-11-29": "18:00-21:00"}}
-	if !reflect.DeepEqual(st.Groups, want) {
-		t.Errorf("after prune = %v, want %v", st.Groups, want)
+	want := map[string]groups{"-100": {"1.1": {"2026-11-29": "18:00-21:00"}}}
+	if !reflect.DeepEqual(st.Chats, want) {
+		t.Errorf("after prune = %v, want %v", st.Chats, want)
 	}
 }

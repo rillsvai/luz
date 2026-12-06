@@ -13,6 +13,11 @@ de luz de Lvivoblenergo (Малиняки 1.1, Муроване 2.1).
 - **Propón siempre simplificaciones de diseño y de código, de forma muy
   agresiva**: menos archivos, menos abstracciones, menos líneas. Si algo sobra,
   dilo y propón quitarlo.
+- No escribas comentarios de documentación en los constructores `New(...)`.
+- No escribas comentarios obvios que repiten el nombre o el código; comenta
+  solo el porqué o lo que no se ve leyendo el código.
+- No crees funciones envoltorio de un solo uso (p. ej. `mustLoadLocation`):
+  escribe el código en línea.
 - Go solo con la librería estándar, en Go moderno (ver `go.mod`). Antes de
   terminar: `gofmt`, `go vet ./...`, `go test -race ./...` y
   `golangci-lint run ./...` en verde.

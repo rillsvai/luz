@@ -21,8 +21,6 @@ const msgFormatError = "⚠️ Не вдається прочитати граф
 //
 //	🏠 Муроване
 //	🟢 Світло буде весь день
-//
-// names maps a group id to its display name.
 func formatChanges(changes []change, names map[string]string, today time.Time) string {
 	if len(changes) == 0 {
 		return ""
@@ -84,7 +82,6 @@ func dayLabel(date, today time.Time) string {
 	}
 }
 
-// startOfDay returns midnight of t's day in Kyiv.
 func startOfDay(t time.Time) time.Time {
 	y, m, d := t.In(loe.Location).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, loe.Location)

@@ -47,10 +47,10 @@ func TestClient_Send(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			tg := New(srv.Client(), testToken, "-100123")
+			tg := New(srv.Client(), testToken)
 			tg.baseURL = srv.URL
 
-			err := tg.Send(t.Context(), "Привіт 💡")
+			err := tg.Send(t.Context(), "-100123", "Привіт 💡")
 
 			if tt.wantErr == "" && err != nil {
 				t.Fatalf("Send() error = %v, want nil", err)
@@ -76,10 +76,10 @@ func TestClient_Send_errorHidesToken(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close() // connection refused
 
-	tg := New(http.DefaultClient, testToken, "-100123")
+	tg := New(http.DefaultClient, testToken)
 	tg.baseURL = srv.URL
 
-	err := tg.Send(t.Context(), "hi")
+	err := tg.Send(t.Context(), "-100123", "hi")
 	if err == nil {
 		t.Fatal("Send() error = nil, want connection error")
 	}

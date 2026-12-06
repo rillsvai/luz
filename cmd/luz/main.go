@@ -1,17 +1,14 @@
-// Command luz notifies a Telegram chat when Lvivoblenergo publishes or
+// Command luz notifies Telegram chats when Lvivoblenergo publishes or
 // changes the power outage schedule for the configured groups.
 //
 // Each run fetches the schedule once, announces what changed since the last
 // run and exits; schedule it with cron or GitHub Actions.
 //
-// Configuration comes from the environment:
-//
-//	TELEGRAM_TOKEN    bot token from @BotFather
-//	TELEGRAM_CHAT_ID  target chat id (negative number for groups)
+// The bot token comes from TELEGRAM_TOKEN (from @BotFather).
 //
 // Usage:
 //
-//	luz           check the schedule and notify the chat
+//	luz           check the schedule and notify the chats
 //	luz -dry-run  print the messages instead of sending them; state is not saved
 package main
 
@@ -29,17 +26,20 @@ import (
 	"github.com/rillsvai/luz/internal/telegram"
 )
 
-// groups to watch; messages list them in this order.
 var groups = []bot.Group{
 	{ID: "1.1", Name: "Малиняки"},
 	{ID: "2.1", Name: "Муроване"},
 }
 
-// stdoutSender prints messages instead of sending them (for -dry-run).
+var chats = []bot.Chat{
+	{ID: "-4680889339", Groups: []string{"1.1", "2.1"}}, // amigos
+	{ID: "-4918514634", Groups: []string{"1.1"}},
+}
+
 type stdoutSender struct{}
 
-func (stdoutSender) Send(_ context.Context, text string) error {
-	fmt.Printf("%s\n\n", text)
+func (stdoutSender) Send(_ context.Context, chatID, text string) error {
+	fmt.Printf("→ %s\n%s\n\n", chatID, text)
 	return nil
 }
 
@@ -61,6 +61,7 @@ func run(ctx context.Context, dryRun bool) error {
 		Client:    http.DefaultClient,
 		APIURL:    loe.URL,
 		Groups:    groups,
+		Chats:     chats,
 		StatePath: "state.json",
 	}
 	if dryRun {
@@ -68,11 +69,11 @@ func run(ctx context.Context, dryRun bool) error {
 		return bot.Run(ctx, cfg, time.Now())
 	}
 
-	token, chatID := os.Getenv("TELEGRAM_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID")
-	if token == "" || chatID == "" {
-		return errors.New("TELEGRAM_TOKEN and TELEGRAM_CHAT_ID must be set")
+	token := os.Getenv("TELEGRAM_TOKEN")
+	if token == "" {
+		return errors.New("TELEGRAM_TOKEN must be set")
 	}
-	cfg.Sender = telegram.New(http.DefaultClient, token, chatID)
+	cfg.Sender = telegram.New(http.DefaultClient, token)
 	cfg.Persist = true
 	return bot.Run(ctx, cfg, time.Now())
 }

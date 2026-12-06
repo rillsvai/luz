@@ -1,4 +1,3 @@
-// Package telegram sends messages through the Telegram Bot API.
 package telegram
 
 import (
@@ -14,25 +13,20 @@ import (
 
 const apiURL = "https://api.telegram.org"
 
-// Client sends messages to one chat through the Bot API.
 type Client struct {
 	client  *http.Client
 	baseURL string
 	token   string
-	chatID  string
 }
 
-// New returns a client for the given bot token and chat.
-func New(client *http.Client, token, chatID string) *Client {
-	return &Client{client: client, baseURL: apiURL, token: token, chatID: chatID}
+func New(client *http.Client, token string) *Client {
+	return &Client{client: client, baseURL: apiURL, token: token}
 }
 
-// Send posts text to the configured chat.
-//
 // Errors never contain the bot token: it is part of the request URL, and
 // *url.Error would otherwise print it.
-func (c *Client) Send(ctx context.Context, text string) error {
-	payload, err := json.Marshal(map[string]string{"chat_id": c.chatID, "text": text})
+func (c *Client) Send(ctx context.Context, chatID, text string) error {
+	payload, err := json.Marshal(map[string]string{"chat_id": chatID, "text": text})
 	if err != nil {
 		return fmt.Errorf("encode message: %w", err)
 	}
@@ -51,7 +45,6 @@ func (c *Client) Send(ctx context.Context, text string) error {
 		}
 		return fmt.Errorf("telegram: send message: %w", err)
 	}
-	// Closing a fully read response body has no actionable error.
 	defer func() { _ = resp.Body.Close() }()
 
 	var result struct {

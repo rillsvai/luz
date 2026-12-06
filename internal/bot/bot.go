@@ -6,34 +6,36 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/rillsvai/luz/internal/loe"
 )
 
-// Group is a Lvivoblenergo outage group and the name shown in messages.
 type Group struct {
 	ID   string // as in the schedule, e.g. "1.1"
 	Name string
 }
 
-// Sender delivers a message to the chat.
-type Sender interface {
-	Send(ctx context.Context, text string) error
+type Chat struct {
+	ID     string
+	Groups []string
 }
 
-// Config holds everything a run needs.
+type Sender interface {
+	Send(ctx context.Context, chatID, text string) error
+}
+
 type Config struct {
 	Client    *http.Client
 	APIURL    string
 	Groups    []Group // messages list groups in this order
+	Chats     []Chat
 	Sender    Sender
 	StatePath string
-	Persist   bool // save state after the run (false for dry runs)
+	Persist   bool
 }
 
-// Run performs one check: fetch, compare with the saved state, announce
-// changes and, if cfg.Persist is set, save the state.
 func Run(ctx context.Context, cfg Config, now time.Time) (err error) {
 	st, err := loadState(cfg.StatePath)
 	if err != nil {
@@ -54,26 +56,35 @@ func Run(ctx context.Context, cfg Config, now time.Time) (err error) {
 	schedules, err := loe.Fetch(ctx, cfg.Client, cfg.APIURL, ids...)
 	if err != nil {
 		// Transient failures (network, 5xx) are retried silently next run.
-		// A format change is announced once, then only logged.
+		// A format change is announced once to every chat, then only logged.
 		if errors.Is(err, loe.ErrFormat) && !st.FormatError {
-			if sendErr := cfg.Sender.Send(ctx, msgFormatError); sendErr != nil {
-				return errors.Join(err, sendErr)
-			}
 			st.FormatError = true
+			errs := []error{err}
+			for _, chat := range cfg.Chats {
+				errs = append(errs, cfg.Sender.Send(ctx, chat.ID, msgFormatError))
+			}
+			return errors.Join(errs...)
 		}
 		return err
 	}
 
 	st.FormatError = false // parsing works again; alert on the next breakage
 
-	for _, day := range groupByDate(st.changed(schedules, today)) {
-		if err := cfg.Sender.Send(ctx, formatChanges(day, names, today)); err != nil {
-			return err // not recorded, so it is retried next run
-		}
-		for _, c := range day {
-			st.record(c.Schedule)
+	var errs []error
+	for _, chat := range cfg.Chats {
+		mine := slices.DeleteFunc(slices.Clone(schedules), func(s loe.Schedule) bool {
+			return !slices.Contains(chat.Groups, s.Group)
+		})
+		for _, day := range groupByDate(st.changed(chat.ID, mine, today)) {
+			if err := cfg.Sender.Send(ctx, chat.ID, formatChanges(day, names, today)); err != nil {
+				errs = append(errs, err) // not recorded, so it is retried next run
+				break
+			}
+			for _, c := range day {
+				st.record(chat.ID, c.Schedule)
+			}
 		}
 	}
 	st.prune(today)
-	return nil
+	return errors.Join(errs...)
 }

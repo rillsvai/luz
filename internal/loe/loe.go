@@ -19,8 +19,7 @@ import (
 // URL is Lvivoblenergo's public (undocumented) schedule endpoint.
 const URL = "https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"
 
-// Location is the time zone of all schedule dates and times.
-var Location = mustLoadLocation("Europe/Kyiv")
+var Location, _ = time.LoadLocation("Europe/Kyiv") // cannot fail: tzdata is embedded
 
 var (
 	tagRe      = regexp.MustCompile(`<[^>]+>`)
@@ -38,7 +37,6 @@ type Outage struct {
 	From, To string
 }
 
-// Schedule is one day's outage plan for a single group.
 // An empty Outages slice means power all day.
 type Schedule struct {
 	Group   string    // e.g. "1.1"
@@ -79,7 +77,6 @@ func FetchPages(ctx context.Context, client *http.Client, url string) ([]string,
 	if err != nil {
 		return nil, fmt.Errorf("fetch schedules: %w", err)
 	}
-	// Closing a fully read response body has no actionable error.
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
@@ -142,8 +139,6 @@ func decodeMenus(body []byte) ([]menu, error) {
 	return collection.Members, err
 }
 
-// Parse extracts the date and the outages of group (e.g. "1.1")
-// from one schedule page.
 func Parse(rawHTML, group string) (Schedule, error) {
 	text := html.UnescapeString(tagRe.ReplaceAllString(rawHTML, "\n"))
 
@@ -176,12 +171,4 @@ func Parse(rawHTML, group string) (Schedule, error) {
 		return s, nil
 	}
 	return Schedule{}, fmt.Errorf("%w: group %s not found", ErrFormat, group)
-}
-
-func mustLoadLocation(name string) *time.Location {
-	loc, err := time.LoadLocation(name)
-	if err != nil {
-		panic(err) // tzdata is embedded, so this cannot happen at runtime.
-	}
-	return loc
 }
