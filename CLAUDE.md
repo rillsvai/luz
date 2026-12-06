@@ -43,9 +43,9 @@ Todo es un `package main` en la raíz:
 - `state.go`: `state.json`, por fecha → chat → grupo → franjas avisadas.
 
 Si LOE publica algo que no se entiende (HTML o JSON distinto, sin páginas, dos
-páginas del mismo día), es `errFormat`: se avisa una vez a todos los chats y el
-job queda en rojo hasta que se arregle. Los errores de red se reintentan sin
-avisar.
+páginas del mismo día) o la API da 404, es `errFormat`: se avisa una vez a todos
+los chats y el job queda en rojo hasta que se arregle. Los errores de red se
+reintentan sin avisar.
 
 `go run . -dry-run` usa la API real y el `state.json` local, imprime lo que
 enviaría y no guarda nada. Es la forma de probar un arreglo del parser.

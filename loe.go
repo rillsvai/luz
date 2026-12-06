@@ -56,6 +56,9 @@ func fetch(ctx context.Context, url string) ([][]schedule, error) {
 		return nil, fmt.Errorf("fetch schedules: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%w: endpoint gone (status %s)", errFormat, resp.Status) 
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("fetch schedules: unexpected status %s", resp.Status)
 	}
