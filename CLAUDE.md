@@ -18,13 +18,36 @@ de luz de Lvivoblenergo (Малиняки 1.1, Муроване 2.1).
   solo el porqué o lo que no se ve leyendo el código.
 - No crees funciones envoltorio de un solo uso (p. ej. `mustLoadLocation`):
   escribe el código en línea.
-- Go solo con la librería estándar, en Go moderno (ver `go.mod`). Antes de
-  terminar: `gofmt`, `go vet ./...`, `go test -race ./...` y
+- Evita fakes y mocks todo lo posible: separa la E/S de la lógica y prueba
+  funciones puras con datos reales. Usa un doble solo en la frontera (red,
+  Telegram) cuando no haya otra forma de probar algo importante.
+- En los tests no uses constantes para los datos de prueba: escribe cada valor
+  en línea, en el caso que lo usa.
+- Escribe Go moderno (ver `go.mod`).
+- En los tests, prefiere testify (`assert`/`require`) a `t.Errorf`/`t.Fatalf`.
+- Antes de terminar: `gofmt`, `go vet ./...`, `go test -race ./...` y
   `golangci-lint run ./...` en verde.
 
-## Contexto
+## Cómo funciona
 
-- Lo ejecuta GitHub Actions (`.github/workflows/bot.yml`, job `check`), lanzado
-  cada 10 min por cron-job.org vía `workflow_dispatch`.
-- El bot guarda lo ya avisado en `state.json` y lo sube él mismo a `master`.
-- `PLAN.md` es solo local (excluido de git).
+Cada 10 min cron-job.org lanza el workflow (`.github/workflows/bot.yml`, job
+`check`, vía `workflow_dispatch`). El bot descarga el horario de LOE, lo compara
+con `state.json`, avisa a cada chat solo de lo que ha cambiado en sus grupos y
+el workflow sube `state.json` a `master`. 
+
+Todo es un `package main` en la raíz:
+
+- `main.go`: configuración (`names`, `chats`), `run` con toda la lógica de
+  avisos, los mensajes y el envío a Telegram.
+- `loe.go`: descarga y parseo. Cada página de LOE es un día.
+- `state.go`: `state.json`, por fecha → chat → grupo → franjas avisadas.
+
+Si LOE publica algo que no se entiende (HTML o JSON distinto, sin páginas, dos
+páginas del mismo día), es `errFormat`: se avisa una vez a todos los chats y el
+job queda en rojo hasta que se arregle. Los errores de red se reintentan sin
+avisar.
+
+`go run . -dry-run` usa la API real y el `state.json` local, imprime lo que
+enviaría y no guarda nada. Es la forma de probar un arreglo del parser.
+
+`PLAN.md` es solo local (excluido de git).
