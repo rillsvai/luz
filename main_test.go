@@ -157,11 +157,26 @@ func TestState_saveLoad(t *testing.T) {
 	assert.Equal(t, &state{}, st)
 
 	path := filepath.Join(dir, "state.json")
-	want := &state{Days: map[string]announced{"2026-11-29": {"-4680889339": {"1.1": {{From: "18:00", To: "21:00"}}}}}, FormatError: true}
+	want := &state{Days: map[string]announced{
+		"2026-11-29": {
+			"-4680889339": {"1.1": {{From: "18:00", To: "21:00"}}, "2.1": {}},
+			"-4918514634": {"1.1": {{From: "18:00", To: "21:00"}}},
+		},
+		"2026-11-30": {"-4680889339": {"1.1": {}, "2.1": {}}},
+	}, FormatError: true}
 	require.NoError(t, want.save(path))
 	got, err := loadState(path)
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
+
+	first, err := os.ReadFile(path)
+	require.NoError(t, err)
+	for range 20 {
+		require.NoError(t, want.save(path))
+		again, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, string(first), string(again), "same state must give the same bytes")
+	}
 
 	require.NoError(t, os.WriteFile(path, []byte("{nope"), 0o644))
 	_, err = loadState(path)

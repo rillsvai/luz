@@ -37,7 +37,8 @@ func loadState(path string) (*state, error) {
 
 // save writes the state atomically, so a crash never leaves a broken file.
 func (st *state) save(path string) error {
-	data, err := json.Marshal(st, jsontext.WithIndent("  "))
+	// Deterministic sorts map keys, so an unchanged state is never recommitted.
+	data, err := json.Marshal(st, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return fmt.Errorf("encode state: %w", err)
 	}
