@@ -30,7 +30,7 @@ de luz de Lvivoblenergo (Малиняки 1.1, Муроване 2.1).
 
 ## Cómo funciona
 
-Cada 10 min cron-job.org lanza el workflow (`.github/workflows/bot.yml`, job
+Cada 5 min cron-job.org lanza el workflow (`.github/workflows/bot.yml`, job
 `check`, vía `workflow_dispatch`). El bot descarga el horario de LOE, lo compara
 con `state.json`, avisa a cada chat solo de lo que ha cambiado en sus grupos y
 el workflow sube `state.json` a `master`. 

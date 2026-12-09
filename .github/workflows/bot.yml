@@ -1,7 +1,7 @@
 name: luz
 
 on:
-  # Triggered every 10 min by cron-job.org through the GitHub API
+  # Triggered every 5 min by cron-job.org through the GitHub API
   # (POST .../actions/workflows/bot.yml/dispatches), and by the
   # "Run workflow" button for manual runs.
   workflow_dispatch:

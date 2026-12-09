@@ -3,7 +3,7 @@
 A small personal Telegram bot that tells my friends and family when the power
 will be off.
 
-Every 10 minutes it checks the [Lvivoblenergo](https://poweron.loe.lviv.ua)
+Every 5 minutes it checks the [Lvivoblenergo](https://poweron.loe.lviv.ua)
 outage schedule and posts to our Telegram chats (in Ukrainian) whenever the
 schedule for their groups is published or changes:
 
