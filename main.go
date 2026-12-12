@@ -22,11 +22,11 @@ import (
 
 var names = map[string]string{
 	"1.1": "Малиняки",
-	"2.1": "Муроване",
+	"3.2": "Муроване",
 }
 
 var chats = map[string][]string{
-	"-4680889339": {"1.1", "2.1"},
+	"-4680889339": {"1.1", "3.2"},
 	"-4918514634": {"1.1"},
 }
 
@@ -146,11 +146,11 @@ func run(ctx context.Context, st *state, days [][]schedule, fetchErr error, send
 //
 //	📅 Графік на завтра, 30.11
 //
-//	🏠 Малиняки
+//	🏠 Малиняки (1.1)
 //	🔴 Без світла:
 //	• 18:00–21:00
 //
-//	🏠 Муроване
+//	🏠 Муроване (3.2)
 //	🟢 Світло буде весь день
 func formatSchedules(ss []schedule, updated bool, today time.Time) string {
 	icon, title := "📅", "Графік"
@@ -169,7 +169,7 @@ func formatSchedules(ss []schedule, updated bool, today time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s на %s", icon, title, label)
 	for _, s := range ss {
-		fmt.Fprintf(&b, "\n\n🏠 %s\n", names[s.Group])
+		fmt.Fprintf(&b, "\n\n🏠 %s (%s)\n", names[s.Group], s.Group)
 		if len(s.Outages) == 0 {
 			b.WriteString("🟢 Світло буде весь день")
 			continue

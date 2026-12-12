@@ -1,7 +1,7 @@
 # luz
 
 Bot personal de Telegram que avisa al grupo de amigos y familia de los cortes
-de luz de Lvivoblenergo (Малиняки 1.1, Муроване 2.1).
+de luz de Lvivoblenergo (Малиняки 1.1, Муроване 3.2).
 
 ## Reglas
 
