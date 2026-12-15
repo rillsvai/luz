@@ -22,11 +22,11 @@ import (
 
 var names = map[string]string{
 	"1.1": "Малиняки",
-	"3.2": "Муроване",
+	"2.1": "Муроване",
 }
 
 var chats = map[string][]string{
-	"-4680889339": {"1.1", "3.2"},
+	"-4680889339": {"1.1", "2.1"},
 	"-4918514634": {"1.1"},
 }
 
@@ -150,7 +150,7 @@ func run(ctx context.Context, st *state, days [][]schedule, fetchErr error, send
 //	🔴 Без світла:
 //	• 18:00–21:00
 //
-//	🏠 Муроване (3.2)
+//	🏠 Муроване (2.1)
 //	🟢 Світло буде весь день
 func formatSchedules(ss []schedule, updated bool, today time.Time) string {
 	icon, title := "📅", "Графік"
