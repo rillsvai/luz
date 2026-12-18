@@ -63,8 +63,13 @@ jobs:
           git add state.json
           if git diff --cached --quiet; then
             echo "state unchanged"
-          else
-            git commit -m "state: update schedule"
-            git pull --rebase
-            git push
+            exit 0
           fi
+          git commit -m "state: update schedule"
+          # GitHub sometimes rejects a push transiently; an unsaved state
+          # means the next run repeats the messages.
+          for _ in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 15
+          done
+          exit 1
