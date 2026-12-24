@@ -108,3 +108,22 @@ func TestParsePages_bothShapes(t *testing.T) {
 		assert.Equal(t, want, got)
 	}
 }
+
+func TestParsePages_nothingPublished(t *testing.T) {
+	t.Parallel()
+	days, err := parsePages([]byte(`{"hydra:member":[{"menuItems":[{"name":"Today","rawHtml":""},{"name":"Arhiv","rawHtml":null},{"name":"Tomorrow","rawHtml":""}]}]}`))
+	require.NoError(t, err)
+	assert.Empty(t, days)
+}
+
+func TestParsePages_noRawHTML(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		`[]`,
+		`{"members":[{"menuItems":[{"rawHtml":""}]}]}`,
+		`{"hydra:member":[{"menuItems":[{"name":"Today","html":""},{"name":"Arhiv","rawHtml":null}]}]}`,
+	} {
+		_, err := parsePages([]byte(body))
+		assert.ErrorIs(t, err, errFormat, body)
+	}
+}

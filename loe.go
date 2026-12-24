@@ -71,10 +71,11 @@ func fetch(ctx context.Context, url string) ([][]schedule, error) {
 
 // parsePages parses the published pages (today, tomorrow…), one date each,
 // skipping empty ones: one slice per page, with the groups of names in order.
+// No days means LOE has nothing published.
 func parsePages(body []byte) ([][]schedule, error) {
 	type menu struct {
 		MenuItems []struct {
-			RawHTML string `json:"rawHtml"`
+			RawHTML *string `json:"rawHtml"` // nil if absent or null, as in the archive
 		} `json:"menuItems"`
 	}
 	// LOE switches between a plain array of menus and {"hydra:member": [...]}.
@@ -90,12 +91,17 @@ func parsePages(body []byte) ([][]schedule, error) {
 	}
 
 	var days [][]schedule
+	known := false
 	for _, m := range menus {
 		for _, item := range m.MenuItems {
-			if strings.TrimSpace(item.RawHTML) == "" {
+			if item.RawHTML == nil {
 				continue
 			}
-			day, err := parse(item.RawHTML, slices.Sorted(maps.Keys(names)))
+			known = true
+			if strings.TrimSpace(*item.RawHTML) == "" {
+				continue
+			}
+			day, err := parse(*item.RawHTML, slices.Sorted(maps.Keys(names)))
 			if err != nil {
 				return nil, err
 			}
@@ -106,8 +112,9 @@ func parsePages(body []byte) ([][]schedule, error) {
 			days = append(days, day)
 		}
 	}
-	if len(days) == 0 {
-		// Today's page is always published: none means the JSON shape changed.
+	if !known {
+		// LOE blanks unused pages but keeps their rawHtml: none at all means
+		// the JSON shape changed.
 		return nil, fmt.Errorf("%w: no pages", errFormat)
 	}
 	return days, nil

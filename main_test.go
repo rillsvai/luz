@@ -91,12 +91,7 @@ func TestRun(t *testing.T) {
 			pages: []string{`<p>Графік погодинних відключень на 29.11.2026</p><p>Група 1.1. Електроенергії немає з 18:00 до 21:00.</p><p>Група 2.1. Електроенергії немає з 12:00 до 16:00.</p>`},
 		},
 		{
-			name:    "no pages is a new breakage and alerts again",
-			wantErr: true,
-			want: []string{
-				"-4680889339: " + msgFormatError,
-				"-4918514634: " + msgFormatError,
-			},
+			name: "nothing published is silent",
 		},
 		{
 			name:     "send failure in one chat does not block the other",

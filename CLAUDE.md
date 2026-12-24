@@ -42,7 +42,7 @@ Todo es un `package main` en la raíz:
 - `loe.go`: descarga y parseo. Cada página de LOE es un día.
 - `state.go`: `state.json`, por fecha → chat → grupo → franjas avisadas.
 
-Si LOE publica algo que no se entiende (HTML o JSON distinto, sin páginas, dos
+Si LOE publica algo que no se entiende (HTML o JSON distinto, dos
 páginas del mismo día) o la API da 404, es `errFormat`: se avisa una vez a todos
 los chats y el job queda en rojo hasta que se arregle. Los errores de red se
 reintentan sin avisar.
