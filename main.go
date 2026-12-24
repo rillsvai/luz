@@ -27,7 +27,7 @@ var names = map[string]string{
 
 var chats = map[string][]string{
 	"-4680889339": {"1.1", "2.1"},
-	"-4918514634": {"1.1"},
+	"-4918514634": {"1.1", "2.1"}, // home
 }
 
 const (
